@@ -1,0 +1,1369 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>מוקד Dispatch — ניהול צי</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.26.0/dist/tabler-icons.min.css">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--font:system-ui,'Segoe UI',sans-serif}
+body{font-family:var(--font);background:#f5f5f3;color:#1a1a18;direction:rtl}
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:10px 16px;background:#fff;border-bottom:1px solid #e8e6df}
+.topbar-title{font-size:15px;font-weight:600;display:flex;align-items:center;gap:8px}
+.topbar-right{display:flex;align-items:center;gap:10px}
+.date-nav{display:flex;align-items:center;gap:6px}
+.date-nav button{background:none;border:1px solid #d0cec7;border-radius:7px;padding:4px 10px;cursor:pointer;font-size:12px;color:#1a1a18}
+.date-nav button:hover{background:#f1efe8}
+.date-lbl{font-size:13px;font-weight:500;min-width:190px;text-align:center}
+.btn-new{background:#1a1a18;color:#fff;border:none;border-radius:7px;padding:7px 15px;font-size:12px;cursor:pointer;display:flex;align-items:center;gap:5px}
+.btn-new:hover{background:#333}
+.view-tabs{display:flex;background:#fff;border-bottom:1px solid #e8e6df;padding:0 16px}
+.view-tab{padding:9px 18px;font-size:13px;cursor:pointer;color:#888;border-bottom:2px solid transparent;display:flex;align-items:center;gap:6px}
+.view-tab:hover{color:#1a1a18}
+.view-tab.active{color:#1a1a18;border-bottom-color:#1a1a18;font-weight:500}
+.stats-bar{display:flex;gap:8px;padding:8px 16px;background:#fff;border-bottom:1px solid #e8e6df;flex-wrap:wrap}
+.stat{background:#f5f5f3;border-radius:8px;padding:5px 14px;font-size:11px;color:#777;white-space:nowrap}
+.stat b{font-size:16px;font-weight:600;color:#1a1a18;display:block}
+.dispatch-wrap{overflow-x:auto;background:#fff}
+.col-header{display:flex;border-bottom:1px solid #e8e6df;background:#f9f8f5;position:sticky;top:0;z-index:20}
+.corner{width:160px;flex-shrink:0;padding:0 12px;height:34px;display:flex;align-items:center;font-size:11px;color:#888;border-left:1px solid #e8e6df;font-weight:500}
+.hour-hdr{width:56px;flex-shrink:0;height:34px;border-left:1px solid #e8e6df;display:flex;align-items:center;justify-content:center;font-size:11px;color:#888;font-weight:500}
+.hour-hdr.now-col{background:#e6f1fb;color:#185fa5;font-weight:600}
+.driver-row{display:flex;align-items:stretch;border-bottom:1px solid #e8e6df;min-height:50px}
+.driver-row:hover .name-cell{background:#fafaf8}
+.name-cell{width:160px;flex-shrink:0;border-left:1px solid #e8e6df;padding:6px 10px;display:flex;align-items:center;gap:8px}
+.avatar{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:600;flex-shrink:0}
+.driver-info .dnm{font-size:12px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.driver-info .dpl{font-size:10px;color:#888;font-family:monospace}
+.status-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.hour-slot{width:56px;flex-shrink:0;border-left:1px solid #e8e6df;position:relative;cursor:pointer;min-height:50px}
+.hour-slot:hover{background:#fafaf8}
+.hour-slot.now-col{background:#f0f7ff}
+.task-block{position:absolute;top:6px;bottom:6px;border-radius:5px;cursor:pointer;overflow:hidden;display:flex;align-items:center;padding:0 6px;font-size:10px;font-weight:600;z-index:5;min-width:14px;transition:filter .1s}
+.task-block:hover{filter:brightness(.9);z-index:15}
+.task-block span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tb-blue{background:#b5d4f4;color:#0c447c}
+.tb-teal{background:#9fe1cb;color:#085041}
+.tb-green{background:#c0dd97;color:#27500a}
+.tb-red{background:#f7c1c1;color:#791f1f}
+.tb-amber{background:#fac775;color:#633806}
+.tf-blue{border:2px dashed #378add;color:#0c447c;background:transparent}
+.tf-teal{border:2px dashed #1d9e75;color:#085041;background:transparent}
+.tf-green{border:2px dashed #639922;color:#27500a;background:transparent}
+.tf-red{border:2px dashed #e24b4a;color:#791f1f;background:transparent}
+.tf-amber{border:2px dashed #ef9f27;color:#633806;background:transparent}
+.gantt-wrap{overflow-x:auto;background:#fff}
+.gantt-col-header{display:flex;border-bottom:1px solid #e8e6df;background:#f9f8f5;position:sticky;top:0;z-index:20}
+.gantt-corner{width:160px;flex-shrink:0;height:50px;border-left:1px solid #e8e6df;padding:0 12px;display:flex;align-items:center;font-size:11px;color:#888;font-weight:500}
+.gantt-day-hdr{width:36px;flex-shrink:0;height:50px;border-left:1px solid #f0ede6;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:10px;color:#888;gap:1px}
+.gantt-day-hdr .dn{font-size:13px;font-weight:500;color:#1a1a18}
+.gantt-day-hdr .dw{font-size:9px;color:#bbb}
+.gantt-day-hdr.g-today{background:#e6f1fb}
+.gantt-day-hdr.g-today .dn{color:#185fa5;font-weight:700}
+.gantt-day-hdr.g-wk{background:#fafaf8}
+.gantt-day-hdr.g-wk .dn{color:#c55}
+.gantt-row{display:flex;border-bottom:1px solid #e8e6df;min-height:44px}
+.gantt-row:hover .gantt-name{background:#fafaf8}
+.gantt-name{width:160px;flex-shrink:0;border-left:1px solid #e8e6df;padding:6px 10px;display:flex;align-items:center;gap:8px}
+.gantt-cell{width:36px;flex-shrink:0;border-left:1px solid #f5f3ee;position:relative;cursor:pointer;min-height:44px}
+.gantt-cell:hover{background:#fafaf8}
+.gantt-cell.g-today{background:#f0f7ff}
+.gantt-cell.g-wk{background:#fafaf8}
+.gantt-block{position:absolute;top:5px;bottom:5px;border-radius:4px;cursor:pointer;overflow:hidden;display:flex;align-items:center;padding:0 4px;font-size:9px;font-weight:600;z-index:5;min-width:6px;transition:filter .1s}
+.gantt-block:hover{filter:brightness(.9);z-index:15}
+.gantt-block span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.legend{display:flex;gap:14px;padding:7px 16px;background:#f9f8f5;border-top:1px solid #e8e6df;flex-wrap:wrap}
+.leg{display:flex;align-items:center;gap:5px;font-size:11px;color:#777}
+.leg-dot{width:11px;height:11px;border-radius:3px}
+.fleet-section{background:#fff;border-top:3px solid #e8e6df}
+.fleet-header{display:flex;align-items:center;justify-content:space-between;padding:10px 16px;border-bottom:1px solid #e8e6df;flex-wrap:wrap;gap:8px}
+.fleet-title{font-size:14px;font-weight:600}
+.fleet-filters{display:flex;gap:6px;flex-wrap:wrap}
+.flt-btn{background:none;border:1px solid #d0cec7;border-radius:20px;padding:3px 12px;font-size:11px;cursor:pointer;color:#555;font-family:var(--font)}
+.flt-btn:hover{background:#f1efe8}
+.flt-btn.active{background:#1a1a18;color:#fff;border-color:#1a1a18}
+.fleet-table{width:100%;border-collapse:collapse;font-size:12px;min-width:860px}
+.fleet-table th{padding:8px 12px;text-align:right;font-size:11px;color:#888;background:#f9f8f5;border-bottom:1px solid #e8e6df;white-space:nowrap;font-weight:500}
+.fleet-table td{padding:9px 12px;border-bottom:1px solid #f0ede6;vertical-align:middle}
+.fleet-table tr:last-child td{border-bottom:none}
+.fleet-table tr:hover td{background:#fafaf8}
+.plate-badge{background:#f1efe8;border:1px solid #d0cec7;border-radius:5px;padding:2px 8px;font-size:11px;font-weight:600;font-family:monospace;letter-spacing:.5px}
+.vstatus{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:500;padding:3px 9px;border-radius:20px;white-space:nowrap}
+.vstatus-active{background:#e1f5ee;color:#085041}
+.vstatus-available{background:#eaf3de;color:#27500a}
+.vstatus-garage{background:#faeeda;color:#633806}
+.vstatus-loan{background:#eeedfe;color:#3c3489}
+.vstatus-reserved{background:#e6f1fb;color:#0c447c}
+.vst-dot{width:9px;height:9px;border-radius:50%}
+.vst-active{background:#1d9e75}.vst-available{background:#639922}
+.vst-garage{background:#ef9f27}.vst-loan{background:#7f77dd}.vst-reserved{background:#378add}
+.fleet-legend{display:flex;gap:14px;padding:7px 16px;background:#f9f8f5;border-top:1px solid #e8e6df;flex-wrap:wrap}
+.km-bar-wrap{display:flex;align-items:center;gap:6px}
+.km-bar{height:4px;border-radius:2px;background:#e8e6df;width:50px;overflow:hidden}
+.km-fill{height:100%;border-radius:2px}
+.vaction-btn{background:none;border:none;cursor:pointer;color:#aaa;padding:3px 5px;border-radius:4px;font-size:14px}
+.vaction-btn:hover{color:#1a1a18;background:#f1efe8}
+#loader{display:none;position:fixed;inset:0;background:rgba(255,255,255,.85);z-index:300;align-items:center;justify-content:center;flex-direction:column;gap:12px;font-size:14px}
+.spinner{width:32px;height:32px;border:3px solid #e8e6df;border-top-color:#1a1a18;border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+#toast{display:none;position:fixed;bottom:24px;left:50%;transform:translateX(-50%);color:#fff;padding:9px 22px;border-radius:8px;font-size:13px;z-index:400;box-shadow:0 3px 12px rgba(0,0,0,.2);white-space:nowrap}
+.btn-sync{background:none;border:1px solid #d0cec7;border-radius:7px;padding:6px 12px;font-size:12px;cursor:pointer;color:#1a1a18;display:flex;align-items:center;gap:5px}
+.btn-sync:hover{background:#f1efe8}
+.btn-sync.syncing i{animation:spin .7s linear infinite}
+.config-bar{background:#fffbf0;border-bottom:1px solid #f0d080;padding:7px 16px;display:flex;align-items:center;gap:10px;font-size:12px;color:#7a5f00;flex-wrap:wrap}
+.config-bar input{border:1px solid #d0cec7;border-radius:6px;padding:4px 8px;font-size:12px;flex:1;min-width:200px;direction:ltr}
+.config-bar button{background:#1a1a18;color:#fff;border:none;border-radius:6px;padding:5px 12px;font-size:12px;cursor:pointer}
+.av-blue{background:#e6f1fb;color:#185fa5}.av-teal{background:#e1f5ee;color:#0f6e56}
+.av-purple{background:#eeedfe;color:#534ab7}.av-amber{background:#faeeda;color:#854f0b}
+.av-coral{background:#faece7;color:#993c1d}.av-gray{background:#f1efe8;color:#5f5e5a}
+.sd-green{background:#639922}.sd-amber{background:#ba7517}
+.sd-gray{background:#888780}.sd-red{background:#e24b4a}
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:100}
+.modal-overlay.open{display:block}
+.modal-overlay.open .modal{display:block}
+.modal{display:none;background:#fff;padding:20px 20px 30px;width:360px;direction:rtl;position:fixed;top:0;right:0;bottom:0;overflow-y:auto;box-shadow:-4px 0 20px rgba(0,0,0,.2);z-index:101}
+@media(max-width:480px){.modal{width:100vw}}
+.modal h3{font-size:15px;font-weight:600;margin-bottom:16px}
+.field{margin-bottom:11px}
+.field label{display:block;font-size:11px;color:#666;margin-bottom:3px}
+.field input,.field select{width:100%;padding:7px 10px;border:1px solid #d0cec7;border-radius:7px;font-size:13px;background:#fff;color:#1a1a18;direction:rtl;font-family:var(--font)}
+.field input:focus,.field select:focus{outline:none;border-color:#378add}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.modal-btns{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;align-items:center}
+.btn-save{background:#1a1a18;color:#fff;border:none;border-radius:7px;padding:7px 18px;font-size:13px;cursor:pointer}
+.btn-save:hover{background:#333}
+.btn-cancel2{background:none;border:1px solid #d0cec7;border-radius:7px;padding:7px 12px;font-size:13px;cursor:pointer;color:#1a1a18}
+.btn-del{background:none;border:1px solid #f09595;border-radius:7px;padding:7px 10px;font-size:13px;cursor:pointer;color:#a32d2d;margin-left:auto;display:none}
+.tt-wrap{display:flex;border:1px solid #d0cec7;border-radius:8px;overflow:hidden;margin-bottom:11px}
+.tt-btn{flex:1;background:none;border:none;padding:7px 8px;font-size:12px;cursor:pointer;color:#666;font-family:var(--font);display:flex;align-items:center;justify-content:center;gap:4px}
+.tt-btn+.tt-btn{border-right:1px solid #d0cec7}
+.tt-btn:hover{background:#f5f5f3}
+.tt-btn.active{background:#1a1a18;color:#fff}
+/* weekly grid */
+.weekly-day-hdr{width:120px;flex-shrink:0;height:44px;border-left:1px solid #e8e6df;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11px;gap:1px}
+.weekly-day-hdr .wdn{font-size:13px;font-weight:600;color:#1a1a18}
+.weekly-day-hdr .wdd{font-size:10px;color:#aaa}
+.weekly-day-hdr.w-today{background:#e6f1fb}
+.weekly-day-hdr.w-today .wdn{color:#185fa5}
+.weekly-day-hdr.w-wk{background:#fafaf8}
+.weekly-day-hdr.w-wk .wdn{color:#c55}
+.weekly-name-col{width:130px;flex-shrink:0;border-left:1px solid #e8e6df;padding:6px 10px;display:flex;align-items:center;gap:7px}
+.weekly-corner{width:130px;flex-shrink:0;padding:0 10px;height:44px;display:flex;align-items:center;font-size:11px;color:#888;border-left:1px solid #e8e6df;font-weight:500}
+.weekly-day-cell{width:120px;flex-shrink:0;border-left:1px solid #e8e6df;padding:4px 5px;min-height:52px;display:flex;flex-direction:column;gap:3px;cursor:pointer;vertical-align:top}
+.weekly-day-cell:hover{background:#fafaf8}
+.weekly-day-cell.w-today{background:#f0f7ff}
+.weekly-day-cell.w-wk{background:#fafaf8}
+.weekly-pill{border-radius:4px;padding:2px 6px;font-size:10px;font-weight:600;cursor:pointer;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;display:flex;align-items:center;gap:3px;transition:filter .1s}
+.weekly-pill:hover{filter:brightness(.9)}
+.weekly-pill-foot{border:1.5px dashed;background:transparent!important}
+.weekly-row{display:flex;align-items:stretch;border-bottom:1px solid #e8e6df}
+.weekly-row:hover .weekly-name-col{background:#fafaf8}
+/* driver edit button */
+.driver-edit-btn{background:none;border:none;cursor:pointer;color:#ccc;padding:2px 3px;border-radius:4px;font-size:12px;margin-right:auto;flex-shrink:0;opacity:0;transition:opacity .15s}
+.name-cell:hover .driver-edit-btn,
+.weekly-name-col:hover .driver-edit-btn,
+.gantt-name:hover .driver-edit-btn{opacity:1}
+.driver-edit-btn:hover{color:#378add;background:#e6f1fb}
+</style>
+</head>
+<body>
+
+<div id="loader" style="display:none"><div class="spinner"></div><span id="loader-msg">טוען...</span></div>
+<div id="toast"></div>
+<div class="config-bar" id="config-bar">
+  <span>🔗 כתובת Google Apps Script:</span>
+  <input type="text" id="api-url-input" placeholder="https://script.google.com/macros/s/.../exec" dir="ltr">
+  <button onclick="saveApiUrl()">שמור וסנכרן</button>
+  <span id="config-status" style="color:#888"></span>
+</div>
+<div class="view-tabs">
+  <div class="view-tab active" id="tab-dispatch" onclick="switchView('dispatch')"><i class="ti ti-clock"></i> תצוגה יומית</div>
+  <div class="view-tab" id="tab-weekly" onclick="switchView('weekly')"><i class="ti ti-calendar-week"></i> תצוגה שבועית</div>
+  <div class="view-tab" id="tab-gantt" onclick="switchView('gantt')"><i class="ti ti-calendar-month"></i> גאנט חודשי</div>
+  <div class="view-tab" id="tab-veh" onclick="switchView('veh')"><i class="ti ti-car"></i> ציר רכבים</div>
+</div>
+
+<div id="view-dispatch">
+  <div class="topbar">
+    <div class="topbar-title"><i class="ti ti-layout-grid"></i> מוקד Dispatch — ניהול צי רכב</div>
+    <div class="topbar-right">
+      <div class="date-nav">
+        <button onclick="changeDay(-1)"><i class="ti ti-chevron-right"></i></button>
+        <span class="date-lbl" id="dlbl"></span>
+        <button onclick="changeDay(1)"><i class="ti ti-chevron-left"></i></button>
+      </div>
+      <button class="btn-new" onclick="openNew()"><i class="ti ti-plus"></i> הזמנה חדשה</button>
+      <button class="btn-new" style="background:#2a6496" onclick="openDriverModal(null,null)"><i class="ti ti-user-plus"></i> נהג חדש</button>
+      <button class="btn-sync" id="sync-btn" onclick="syncSheets()"><i class="ti ti-cloud-upload"></i> סנכרן</button>
+    </div>
+  </div>
+  <div class="stats-bar" id="statsbar"></div>
+  <div class="dispatch-wrap"><div id="grid"></div></div>
+  <div class="legend">
+    <div class="leg"><div class="leg-dot tb-blue"></div> ממתין</div>
+    <div class="leg"><div class="leg-dot tb-teal"></div> בביצוע</div>
+    <div class="leg"><div class="leg-dot tb-green"></div> הושלם</div>
+    <div class="leg"><div class="leg-dot tb-red"></div> בוטל</div>
+    <div class="leg"><div class="leg-dot tb-amber"></div> עתידי</div>
+    <div class="leg" style="padding-right:10px;border-right:1px solid #e8e6df;margin-right:4px">
+      <div style="width:11px;height:11px;border-radius:3px;border:2px dashed #378add"></div> ללא רכב
+    </div>
+  </div>
+</div>
+
+<div id="view-weekly" style="display:none">
+  <div class="topbar">
+    <div class="topbar-title"><i class="ti ti-calendar-week"></i> תצוגה שבועית — נהגים</div>
+    <div class="topbar-right">
+      <div class="date-nav">
+        <button onclick="changeWeek(-1)"><i class="ti ti-chevron-right"></i></button>
+        <span class="date-lbl" id="weekly-lbl"></span>
+        <button onclick="changeWeek(1)"><i class="ti ti-chevron-left"></i></button>
+      </div>
+      <button class="btn-new" onclick="openNew()"><i class="ti ti-plus"></i> הזמנה חדשה</button>
+    </div>
+  </div>
+  <div class="dispatch-wrap"><div id="weekly-grid"></div></div>
+  <div class="legend">
+    <div class="leg"><div class="leg-dot tb-blue"></div> ממתין</div>
+    <div class="leg"><div class="leg-dot tb-teal"></div> בביצוע</div>
+    <div class="leg"><div class="leg-dot tb-green"></div> הושלם</div>
+    <div class="leg"><div class="leg-dot tb-red"></div> בוטל</div>
+    <div class="leg"><div class="leg-dot tb-amber"></div> עתידי</div>
+    <div class="leg" style="padding-right:10px;border-right:1px solid #e8e6df;margin-right:4px">
+      <div style="width:11px;height:11px;border-radius:3px;border:2px dashed #378add"></div> ללא רכב
+    </div>
+  </div>
+</div>
+
+<div id="view-gantt" style="display:none">
+  <div class="topbar">
+    <div class="topbar-title"><i class="ti ti-calendar-month"></i> גאנט חודשי — נהגים</div>
+    <div class="topbar-right">
+      <div class="date-nav">
+        <button onclick="changeMonth(-1)"><i class="ti ti-chevron-right"></i></button>
+        <span class="date-lbl" id="gantt-lbl"></span>
+        <button onclick="changeMonth(1)"><i class="ti ti-chevron-left"></i></button>
+      </div>
+      <button class="btn-new" onclick="openNew()"><i class="ti ti-plus"></i> הזמנה חדשה</button>
+    </div>
+  </div>
+  <div class="gantt-wrap"><div id="gantt-grid"></div></div>
+  <div class="legend">
+    <div class="leg"><div class="leg-dot tb-blue"></div> ממתין</div>
+    <div class="leg"><div class="leg-dot tb-teal"></div> בביצוע</div>
+    <div class="leg"><div class="leg-dot tb-green"></div> הושלם</div>
+    <div class="leg"><div class="leg-dot tb-red"></div> בוטל</div>
+    <div class="leg"><div class="leg-dot tb-amber"></div> עתידי</div>
+    <div class="leg" style="padding-right:10px;border-right:1px solid #e8e6df;margin-right:4px">
+      <div style="width:11px;height:11px;border-radius:3px;border:2px dashed #378add"></div> ללא רכב
+    </div>
+  </div>
+</div>
+
+<!-- Vehicle Timeline Panel -->
+<div id="view-veh" style="display:none">
+  <div class="topbar">
+    <div class="topbar-title"><i class="ti ti-car"></i> ציר רכבים — לפי זמן</div>
+    <div class="topbar-right">
+      <div class="fleet-filters" id="veh-sub-tabs" style="border:none;gap:0">
+        <button class="flt-btn active" id="vtab-day"   onclick="switchVehView('day',this)">יומי</button>
+        <button class="flt-btn"        id="vtab-week"  onclick="switchVehView('week',this)">שבועי</button>
+        <button class="flt-btn"        id="vtab-month" onclick="switchVehView('month',this)">חודשי</button>
+      </div>
+      <div class="date-nav">
+        <button onclick="changeVehPeriod(-1)"><i class="ti ti-chevron-right"></i></button>
+        <span class="date-lbl" id="veh-lbl"></span>
+        <button onclick="changeVehPeriod(1)"><i class="ti ti-chevron-left"></i></button>
+      </div>
+      <button class="btn-new" onclick="openNew()"><i class="ti ti-plus"></i> הזמנה חדשה</button>
+    </div>
+  </div>
+  <div class="dispatch-wrap"><div id="veh-grid"></div></div>
+  <div class="legend">
+    <div class="leg"><div class="leg-dot tb-blue"></div> ממתין</div>
+    <div class="leg"><div class="leg-dot tb-teal"></div> בביצוע</div>
+    <div class="leg"><div class="leg-dot tb-green"></div> הושלם</div>
+    <div class="leg"><div class="leg-dot tb-red"></div> בוטל</div>
+    <div class="leg"><div class="leg-dot tb-amber"></div> עתידי</div>
+  </div>
+</div>
+
+<div class="fleet-section">
+  <div class="fleet-header">
+    <div style="display:flex;align-items:center;gap:8px">
+      <i class="ti ti-car" style="font-size:16px;color:#555"></i>
+      <span class="fleet-title">מצאי כלי רכב</span>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px">
+      <div class="fleet-filters">
+        <button class="flt-btn active" onclick="setFleetFilter('all',this)">הכל</button>
+        <button class="flt-btn" onclick="setFleetFilter('active',this)">בנסיעה</button>
+        <button class="flt-btn" onclick="setFleetFilter('available',this)">פנוי</button>
+        <button class="flt-btn" onclick="setFleetFilter('garage',this)">מוסך</button>
+        <button class="flt-btn" onclick="setFleetFilter('loan',this)">השאלה</button>
+      </div>
+      <button class="btn-new" onclick="openVehicleModal()"><i class="ti ti-plus"></i> רכב חדש</button>
+    </div>
+  </div>
+  <div style="overflow-x:auto">
+    <table class="fleet-table">
+      <thead><tr>
+        <th>לוחית רישוי</th><th>סוג</th><th>יצרן / דגם</th><th>שנה</th>
+        <th>ק"מ</th><th>סטטוס</th><th>נהג / ממונה</th>
+        <th>תחילה — סיום</th>
+      </tr></thead>
+      <tbody id="fleet-body"></tbody>
+    </table>
+  </div>
+  <div class="fleet-legend">
+    <div class="leg"><div class="vst-dot vst-active"></div> בנסיעה</div>
+    <div class="leg"><div class="vst-dot vst-available"></div> פנוי</div>
+    <div class="leg"><div class="vst-dot vst-garage"></div> מוסך</div>
+    <div class="leg"><div class="vst-dot vst-loan"></div> השאלה לבעל תפקיד</div>
+    <div class="leg"><div class="vst-dot vst-reserved"></div> שמור</div>
+  </div>
+</div>
+
+<!-- Driver Modal -->
+<div class="modal-overlay" id="modal-driver">
+  <div class="modal">
+    <h3 id="driver-modal-title">עריכת נהג</h3>
+    <div class="field"><label>שם מלא</label><input id="df-name" placeholder="שם פרטי ומשפחה"></div>
+    <div class="field"><label>לוחית רישוי</label><input id="df-plate" placeholder="123-45-678"></div>
+    <div class="field"><label>טלפון</label><input id="df-phone" placeholder="05X-XXXXXXX"></div>
+    <div class="field"><label>סטטוס</label>
+      <select id="df-status">
+        <option value="available">פנוי</option>
+        <option value="busy">עסוק</option>
+        <option value="off">חופש / מחלה</option>
+      </select>
+    </div>
+    <div class="field"><label>הערות</label><input id="df-notes" placeholder="הערה חופשית..."></div>
+    <div class="modal-btns">
+      <button class="btn-del" id="btn-del-driver" onclick="deleteDriver()"><i class="ti ti-trash"></i> מחק</button>
+      <button class="btn-cancel2" onclick="closeDriverModal()">ביטול</button>
+      <button class="btn-save" onclick="saveDriver()">שמור</button>
+    </div>
+  </div>
+</div>
+
+<!-- Task Modal -->
+<div class="modal-overlay" id="modal-task">
+  <div class="modal">
+    <h3 id="task-modal-title">משימה חדשה</h3>
+    <div class="tt-wrap">
+      <button class="tt-btn active" data-type="drive" onclick="setTaskType('drive',this)"><i class="ti ti-steering-wheel"></i> נסיעה עם רכב</button>
+      <button class="tt-btn" data-type="foot" onclick="setTaskType('foot',this)"><i class="ti ti-walk"></i> משימה ללא רכב</button>
+    </div>
+    <input type="hidden" id="f-tasktype" value="drive">
+    <input type="hidden" id="f-taskdate" value="">
+    <div class="field"><label>תיאור</label><input id="f-desc" placeholder="תיאור קצר"></div>
+    <div class="field">
+      <label>נהג / עובד</label>
+      <div style="display:flex;gap:6px;align-items:center">
+        <select id="f-driver" style="flex:1"></select>
+        <button type="button" onclick="openDriverModal(null,null,true)" title="הוסף נהג חדש" style="background:none;border:1px solid #d0cec7;border-radius:7px;padding:6px 10px;cursor:pointer;font-size:13px;color:#378add;flex-shrink:0;white-space:nowrap"><i class="ti ti-user-plus"></i></button>
+      </div>
+    </div>
+    <div class="field" id="f-vehicle-wrap"><label>רכב <span style="color:#aaa;font-weight:400">(אופציונלי)</span></label><select id="f-vehicle"></select></div>
+    <div class="two-col">
+      <div class="field"><label>שעת התחלה</label><input id="f-start" type="time" value="08:00"></div>
+      <div class="field"><label>שעת סיום</label><input id="f-end" type="time" value="09:00"></div>
+    </div>
+    <div class="field"><label id="f-dest-lbl">יעד / מיקום</label><input id="f-dest" placeholder="כתובת יעד..."></div>
+    <div class="field"><label>סטטוס</label>
+      <select id="f-status">
+        <option value="pending">ממתין</option>
+        <option value="active">בביצוע</option>
+        <option value="done">הושלם</option>
+        <option value="cancelled">בוטל</option>
+      </select>
+    </div>
+    <div class="modal-btns">
+      <button class="btn-del" id="btn-del-task" onclick="deleteTask()"><i class="ti ti-trash"></i> מחק</button>
+      <button class="btn-cancel2" onclick="closeTaskModal()">ביטול</button>
+      <button class="btn-save" onclick="saveTask()">שמור</button>
+    </div>
+  </div>
+</div>
+
+<!-- Vehicle Modal -->
+<div class="modal-overlay" id="modal-vehicle">
+  <div class="modal">
+    <h3 id="vmodal-title">רכב חדש</h3>
+    <div class="two-col">
+      <div class="field"><label>לוחית רישוי</label><input id="vf-plate" placeholder="123-45-678"></div>
+      <div class="field"><label>שנה</label><input id="vf-year" type="number" min="2000" max="2035" placeholder="2023"></div>
+    </div>
+    <div class="two-col">
+      <div class="field"><label>יצרן</label><input id="vf-make" placeholder="טויוטה"></div>
+      <div class="field"><label>דגם</label><input id="vf-model" placeholder="קאמרי"></div>
+    </div>
+    <div class="two-col">
+      <div class="field"><label>סוג</label>
+        <select id="vf-type"><option>סדאן</option><option>ג'יפ</option><option>מסחרית</option><option>אוטובוס</option><option>אמבולנס</option><option>משאית</option><option>קטנוע</option></select>
+      </div>
+      <div class="field"><label>ק"מ</label><input id="vf-km" type="number" placeholder="0"></div>
+    </div>
+    <div class="field"><label>סטטוס</label>
+      <select id="vf-status" onchange="toggleVehicleFields()">
+        <option value="available">פנוי</option><option value="active">בנסיעה</option>
+        <option value="garage">מוסך</option><option value="loan">השאלה לבעל תפקיד</option><option value="reserved">שמור</option>
+      </select>
+    </div>
+    <div id="vf-driver-wrap" class="field" style="display:none"><label>נהג משויך</label><select id="vf-driver"></select></div>
+    <div id="vf-garage-wrap" style="display:none">
+      <div class="field"><label>שם מוסך</label><input id="vf-garage" placeholder="מוסך מרכזי"></div>
+      <div class="field"><label>סיבה</label><input id="vf-garage-reason" placeholder="טיפול / תיקון..."></div>
+    </div>
+    <div id="vf-loan-wrap" style="display:none">
+      <div class="field"><label>שם בעל התפקיד</label><input id="vf-loanee" placeholder="שם + דרגה / תפקיד"></div>
+      <div class="field"><label>יחידה</label><input id="vf-unit" placeholder="יחידת שיוך"></div>
+    </div>
+    <div id="vf-return-wrap" style="display:none">
+      <div class="two-col">
+        <div class="field"><label>תאריך ושעת תחילה</label><input id="vf-start-dt" type="datetime-local"></div>
+        <div class="field"><label>תאריך ושעת סיום</label><input id="vf-end-dt" type="datetime-local"></div>
+      </div>
+    </div>
+    <div class="field"><label>הערות</label><input id="vf-notes" placeholder="הערה חופשית..."></div>
+    <div class="modal-btns">
+      <button class="btn-del" id="btn-del-vehicle" onclick="deleteVehicle()"><i class="ti ti-trash"></i> מחק</button>
+      <button class="btn-cancel2" onclick="closeVehicleModal()">ביטול</button>
+      <button class="btn-save" onclick="saveVehicle()">שמור</button>
+    </div>
+  </div>
+</div>
+
+<script>
+var HOURS = [];
+for(var _h=5;_h<=22;_h++) HOURS.push(_h);
+var CELL_W=56, DAY_W=36;
+var HE_DAYS=['ראשון','שני','שלישי','רביעי','חמישי','שישי','שבת'];
+var HE_DAYSH=['א','ב','ג','ד','ה','ו','ש'];
+var HE_MON=['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר'];
+var AV_COLORS=['av-blue','av-teal','av-purple','av-amber','av-coral','av-gray'];
+var DOT_COLOR={available:'sd-green',busy:'sd-amber',off:'sd-gray'};
+var KM_MAX=150000;
+
+var curDate=new Date();
+var ganttMonth=new Date(new Date().getFullYear(),new Date().getMonth(),1);
+var curView='dispatch';
+var editingTaskId=null;
+var editingVehicleId=null;
+var vehicleFilter='all';
+
+var drivers=[
+  {id:1,name:'דוד לוי',plate:'234-56-789',status:'available'},
+  {id:2,name:'יוסי כהן',plate:'567-89-012',status:'busy'},
+  {id:3,name:'רחל מזרחי',plate:'123-45-678',status:'available'},
+  {id:4,name:'אמיר גרין',plate:'890-12-345',status:'available'},
+  {id:5,name:'שירי אבחיות',plate:'321-65-432',status:'off'},
+  {id:6,name:'מוחמד עלי',plate:'456-78-901',status:'available'}
+];
+
+var vehicles=[
+  {id:1,plate:'234-56-789',make:'טויוטה',model:'קאמרי',type:'סדאן',year:2021,km:51300,status:'active',assignee:'דוד לוי',extra:'',returnDate:'',notes:''},
+  {id:2,plate:'567-89-012',make:'מיצובישי',model:"פאג'רו",type:"ג'יפ",year:2020,km:102500,status:'active',assignee:'יוסי כהן',extra:'',returnDate:'',notes:''},
+  {id:3,plate:'123-45-678',make:'פורד',model:'טרנזיט',type:'מסחרית',year:2019,km:84200,status:'active',assignee:'רחל מזרחי',extra:'',returnDate:'',notes:''},
+  {id:4,plate:'890-12-345',make:'ניסאן',model:'נברה',type:"ג'יפ",year:2022,km:37800,status:'available',assignee:'',extra:'',returnDate:'',notes:''},
+  {id:5,plate:'321-65-432',make:'שברולט',model:'קפטיבה',type:'סדאן',year:2018,km:134000,status:'garage',assignee:'',extra:'מוסך גבעתיים',returnDate:'2026-05-20',notes:'החלפת גיר'},
+  {id:6,plate:'456-78-901',make:'טויוטה',model:'לנד קרוזר',type:"ג'יפ",year:2023,km:22100,status:'loan',assignee:'',extra:'תא"ל מוטי אבוד',returnDate:'2026-06-01',notes:'מאושר'},
+  {id:7,plate:'789-01-234',make:'מרצדס',model:'ספרינטר',type:'אוטובוס',year:2020,km:61000,status:'available',assignee:'',extra:'',returnDate:'',notes:''},
+  {id:8,plate:'654-32-109',make:'סקודה',model:'אוקטביה',type:'סדאן',year:2022,km:29400,status:'loan',assignee:'',extra:'סנ"מ יעל גבאי',returnDate:'2026-05-28',notes:''},
+  {id:9,plate:'111-22-333',make:'פולקסווגן',model:'קראפטר',type:'מסחרית',year:2021,km:45600,status:'garage',assignee:'',extra:'מוסך ת"א',returnDate:'2026-05-17',notes:'טיפול 40,000'},
+  {id:10,plate:'444-55-666',make:'הונדה',model:'CR-V',type:"ג'יפ",year:2023,km:11200,status:'reserved',assignee:'',extra:'שמור לאירוע',returnDate:'2026-05-16',notes:''}
+];
+
+function todayStr(){var d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
+function offsetDate(n){var d=new Date();d.setDate(d.getDate()+n);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
+function pad(n){return String(n).padStart(2,'0');}
+function dstr(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
+function initials(n){return n.trim().split(/\s+/).map(function(w){return w[0];}).join('').slice(0,2);}
+function fmtDate(d){return 'יום '+HE_DAYS[d.getDay()]+', '+d.getDate()+' '+HE_MON[d.getMonth()]+' '+d.getFullYear();}
+function timeToFrac(t){var p=t.split(':');return parseInt(p[0])+parseInt(p[1])/60;}
+
+var T=todayStr();
+var tasks=[
+  {id:1,driverId:1,desc:'הסעת עצורים',dest:'בית משפט שלום',start:'07:00',end:'09:30',status:'done',tasktype:'drive',vehicle:'234-56-789',date:T},
+  {id:2,driverId:2,desc:'סיור שטח',dest:'אזור תעשייה',start:'08:00',end:'11:00',status:'active',tasktype:'drive',vehicle:'567-89-012',date:T},
+  {id:3,driverId:3,desc:'איסוף ציוד',dest:'מחסן מרכזי',start:'10:00',end:'12:00',status:'pending',tasktype:'drive',vehicle:'123-45-678',date:T},
+  {id:4,driverId:4,desc:'ליווי VIP',dest:'נמל תעופה',start:'13:00',end:'16:00',status:'pending',tasktype:'drive',vehicle:'890-12-345',date:T},
+  {id:5,driverId:1,desc:'מסירת מסמכים',dest:'מטה ארצי',start:'14:30',end:'16:00',status:'pending',tasktype:'drive',vehicle:'',date:T},
+  {id:6,driverId:6,desc:'הסעת ממונה',dest:'קריה ת"א',start:'09:00',end:'10:30',status:'done',tasktype:'drive',vehicle:'456-78-901',date:T},
+  {id:7,driverId:3,desc:'בקרת רכבים',dest:'מגרש ציי',start:'13:30',end:'15:00',status:'pending',tasktype:'foot',vehicle:'',date:T},
+  {id:8,driverId:5,desc:'ספירת ציוד',dest:'מחסן ב',start:'09:00',end:'10:00',status:'pending',tasktype:'foot',vehicle:'',date:T},
+  {id:9,driverId:1,desc:'הסעה לכנס',dest:'ירושלים',start:'06:00',end:'18:00',status:'done',tasktype:'drive',vehicle:'234-56-789',date:offsetDate(-8)},
+  {id:10,driverId:2,desc:'ליווי שיירה',dest:'באר שבע',start:'07:00',end:'16:00',status:'done',tasktype:'drive',vehicle:'567-89-012',date:offsetDate(-6)},
+  {id:11,driverId:4,desc:'בקרת רכבים',dest:'מגרש',start:'08:00',end:'12:00',status:'done',tasktype:'foot',vehicle:'',date:offsetDate(-5)},
+  {id:12,driverId:3,desc:'איסוף ציוד',dest:'מחסן',start:'09:00',end:'14:00',status:'done',tasktype:'drive',vehicle:'123-45-678',date:offsetDate(-4)},
+  {id:13,driverId:6,desc:'הסעת ממונה',dest:'ת"א',start:'07:30',end:'10:00',status:'done',tasktype:'drive',vehicle:'456-78-901',date:offsetDate(-3)},
+  {id:14,driverId:1,desc:'שמירת רכבים',dest:'מגרש',start:'08:00',end:'15:00',status:'done',tasktype:'foot',vehicle:'',date:offsetDate(-2)},
+  {id:15,driverId:5,desc:'בדיקת ציוד',dest:'מחסן ב',start:'09:00',end:'11:00',status:'done',tasktype:'foot',vehicle:'',date:offsetDate(-1)},
+  {id:16,driverId:2,desc:'הסעה לאילת',dest:'אילת',start:'05:00',end:'14:00',status:'pending',tasktype:'drive',vehicle:'567-89-012',date:offsetDate(1)},
+  {id:17,driverId:4,desc:'ליווי VIP',dest:'נמל תעופה',start:'12:00',end:'17:00',status:'pending',tasktype:'drive',vehicle:'890-12-345',date:offsetDate(2)},
+  {id:18,driverId:3,desc:'בקרת מגרש',dest:'מגרש',start:'08:00',end:'10:00',status:'pending',tasktype:'foot',vehicle:'',date:offsetDate(3)},
+  {id:19,driverId:6,desc:'פינוי ציוד',dest:'מחסן',start:'10:00',end:'14:00',status:'pending',tasktype:'drive',vehicle:'',date:offsetDate(4)},
+  {id:20,driverId:1,desc:'הסעה לחיפה',dest:'חיפה',start:'07:00',end:'13:00',status:'pending',tasktype:'drive',vehicle:'234-56-789',date:offsetDate(5)}
+];
+
+function taskColor(t){
+  if(t.status==='done') return 'tb-green';
+  if(t.status==='cancelled') return 'tb-red';
+  if(t.status==='active') return 'tb-teal';
+  var now=new Date(), nf=now.getHours()+now.getMinutes()/60;
+  return timeToFrac(t.start)>nf+0.5 ? 'tb-amber' : 'tb-blue';
+}
+function footColor(t){
+  if(t.status==='done') return 'tf-green';
+  if(t.status==='cancelled') return 'tf-red';
+  if(t.status==='active') return 'tf-teal';
+  return 'tf-blue';
+}
+
+function driverNameCell(d, di, wrapCls) {
+  var av=AV_COLORS[di%AV_COLORS.length];
+  var dot=DOT_COLOR[d.status]||'sd-gray';
+  return '<div class="'+wrapCls+'">'+
+    '<div class="status-dot '+dot+'"></div>'+
+    '<div class="avatar '+av+'">'+initials(d.name)+'</div>'+
+    '<div class="driver-info" style="flex:1;min-width:0"><div class="dnm">'+d.name+'</div><div class="dpl">'+d.plate+'</div></div>'+
+    '<button class="driver-edit-btn" onclick="openDriverModal(event,'+d.id+',false)" title="עריכת נהג"><i class="ti ti-pencil"></i></button>'+
+    '</div>';
+}
+
+function switchView(v){
+  curView=v;
+  ['dispatch','weekly','gantt','veh'].forEach(function(k){
+    document.getElementById('view-'+k).style.display=v===k?'block':'none';
+    document.getElementById('tab-'+k).classList.toggle('active',v===k);
+  });
+  if(v==='weekly') renderWeekly();
+  if(v==='gantt')  renderGantt();
+  if(v==='veh')    renderVehTimeline();
+}
+
+function changeDay(n){curDate.setDate(curDate.getDate()+n);renderDispatch();}
+function changeMonth(n){ganttMonth=new Date(ganttMonth.getFullYear(),ganttMonth.getMonth()+n,1);renderGantt();}
+
+// weekStart = Sunday of the current week
+var weekStart=new Date();
+weekStart.setDate(weekStart.getDate()-weekStart.getDay());
+weekStart.setHours(0,0,0,0);
+
+function changeWeek(n){
+  weekStart=new Date(weekStart);
+  weekStart.setDate(weekStart.getDate()+n*7);
+  renderWeekly();
+}
+
+function renderWeekly(){
+  // build 7 dates for the week
+  var days=[];
+  for(var i=0;i<7;i++){
+    var d=new Date(weekStart);
+    d.setDate(d.getDate()+i);
+    days.push(d);
+  }
+  var firstDay=days[0], lastDay=days[6];
+  var fmtShort=function(d){return d.getDate()+'/'+( d.getMonth()+1);};
+  document.getElementById('weekly-lbl').textContent=
+    'שבוע: '+fmtShort(firstDay)+' — '+fmtShort(lastDay)+', '+lastDay.getFullYear();
+
+  var today=new Date();
+  var WEEK_CELL_W=120;
+
+  // header row
+  var html='<div class="col-header" style="background:#f9f8f5">'+
+    '<div class="weekly-corner"><i class="ti ti-users" style="margin-left:4px;font-size:12px"></i> נהג / רכב</div>';
+  days.forEach(function(d){
+    var isTd=d.toDateString()===today.toDateString();
+    var isWk=d.getDay()===5||d.getDay()===6;
+    html+='<div class="weekly-day-hdr'+(isTd?' w-today':isWk?' w-wk':'')+'">'
+      +'<span class="wdn">'+HE_DAYS[d.getDay()]+'</span>'
+      +'<span class="wdd">'+d.getDate()+'/'+( d.getMonth()+1)+'</span>'
+      +'</div>';
+  });
+  html+='</div>';
+
+  // driver rows
+  drivers.forEach(function(d,di){
+    var av=AV_COLORS[di%AV_COLORS.length];
+    var dot=DOT_COLOR[d.status]||'sd-gray';
+    html+='<div class="weekly-row">'+driverNameCell(d,di,'weekly-name-col');
+
+    days.forEach(function(day){
+      var dk=dstr(day);
+      var isTd=day.toDateString()===today.toDateString();
+      var isWk=day.getDay()===5||day.getDay()===6;
+      var cls='weekly-day-cell'+(isTd?' w-today':isWk?' w-wk':'');
+      html+='<div class="'+cls+'" onclick="weeklySlotClick('+d.id+',\''+dk+'\')">';
+
+      var dTasks=tasks.filter(function(t){return t.driverId===d.id && t.date===dk;});
+      dTasks.forEach(function(t){
+        var foot=t.tasktype==='foot';
+        var col=foot?footColor(t):taskColor(t);
+        var pillCls='weekly-pill '+col+(foot?' weekly-pill-foot':'');
+        var icon=foot?'<i class="ti ti-walk" style="font-size:9px"></i>':'';
+        var timeStr=t.start.slice(0,5)+'-'+t.end.slice(0,5);
+        html+='<div class="'+pillCls+'" onclick="openEditTask(event,'+t.id+')" title="'+t.desc+'&#10;'+timeStr+'&#10;'+t.dest+'">'
+          +icon+'<span style="flex:1;overflow:hidden;text-overflow:ellipsis">'+t.desc+'</span>'
+          +'<span style="opacity:.7;font-weight:400;flex-shrink:0;font-size:9px;margin-right:2px">'+timeStr+'</span>'
+          +'</div>';
+      });
+
+      html+='</div>';
+    });
+    html+='</div>';
+  });
+
+  document.getElementById('weekly-grid').innerHTML=html;
+}
+
+function weeklySlotClick(driverId,date){
+  openTaskModal(null,driverId,'08:00','09:00',date);
+}
+
+function renderDispatch(){
+  document.getElementById('dlbl').textContent=fmtDate(curDate);
+  var cd=dstr(curDate);
+  var total=0,active=0,pending=0,done=0;
+  tasks.forEach(function(t){
+    if(t.date!==cd) return;
+    total++;
+    if(t.status==='active') active++;
+    if(t.status==='pending') pending++;
+    if(t.status==='done') done++;
+  });
+  var free=0; drivers.forEach(function(d){if(d.status==='available') free++;});
+  document.getElementById('statsbar').innerHTML=
+    '<div class="stat"><b>'+total+'</b>הזמנות היום</div>'+
+    '<div class="stat"><b>'+active+'</b>בביצוע</div>'+
+    '<div class="stat"><b>'+pending+'</b>ממתינות</div>'+
+    '<div class="stat"><b>'+done+'</b>הושלמו</div>'+
+    '<div class="stat"><b>'+free+'/'+drivers.length+'</b>נהגים פנויים</div>';
+  var nowH=new Date().getHours();
+  var html='<div class="col-header"><div class="corner"><i class="ti ti-users" style="margin-left:4px;font-size:13px"></i> נהג / רכב</div>';
+  HOURS.forEach(function(h){
+    html+='<div class="hour-hdr'+(h===nowH?' now-col':'')+'">'+(h<10?'0':'')+h+':00</div>';
+  });
+  html+='</div>';
+  drivers.forEach(function(d,di){
+    var av=AV_COLORS[di%AV_COLORS.length];
+    var dot=DOT_COLOR[d.status]||'sd-gray';
+    var dTasks=tasks.filter(function(t){return t.driverId===d.id && t.date===cd;});
+    html+='<div class="driver-row">'+driverNameCell(d,di,'name-cell');
+    HOURS.forEach(function(h){
+      html+='<div class="hour-slot'+(h===nowH?' now-col':'')+'" onclick="taskSlotClick('+d.id+','+h+')" style="position:relative">';
+      dTasks.forEach(function(t){
+        var sf=timeToFrac(t.start),ef=timeToFrac(t.end);
+        if(sf>=h && sf<h+1){
+          var w=Math.max((ef-sf)*CELL_W,16);
+          var foot=t.tasktype==='foot';
+          var cls=foot?'task-block '+footColor(t):'task-block '+taskColor(t);
+          var icon=foot?'<i class="ti ti-walk" style="font-size:9px;flex-shrink:0"></i>':'';
+          html+='<div class="'+cls+'" style="left:1px;width:'+w+'px" onclick="openEditTask(event,'+t.id+')" title="'+t.desc+'">'+icon+'<span>'+t.desc+'</span></div>';
+        }
+      });
+      html+='</div>';
+    });
+    html+='</div>';
+  });
+  document.getElementById('grid').innerHTML=html;
+}
+
+function renderGantt(){
+  var yr=ganttMonth.getFullYear(), mo=ganttMonth.getMonth();
+  var dim=new Date(yr,mo+1,0).getDate();
+  var today=new Date();
+  document.getElementById('gantt-lbl').textContent=HE_MON[mo]+' '+yr;
+  var html='<div class="gantt-col-header"><div class="gantt-corner"><i class="ti ti-users" style="margin-left:4px;font-size:12px"></i> נהג / רכב</div>';
+  for(var d=1;d<=dim;d++){
+    var dt=new Date(yr,mo,d), dow=dt.getDay();
+    var isTd=dt.toDateString()===today.toDateString(), isWk=dow===5||dow===6;
+    html+='<div class="gantt-day-hdr'+(isTd?' g-today':isWk?' g-wk':'')+'"><span class="dn">'+d+'</span><span class="dw">'+HE_DAYSH[dow]+"'</span></div>";
+  }
+  html+='</div>';
+  drivers.forEach(function(d,di){
+    var av=AV_COLORS[di%AV_COLORS.length], dot=DOT_COLOR[d.status]||'sd-gray';
+    var dTasks=tasks.filter(function(t){
+      if(t.driverId!==d.id||!t.date) return false;
+      var td=new Date(t.date);
+      return td.getFullYear()===yr && td.getMonth()===mo;
+    });
+    html+='<div class="gantt-row">'+driverNameCell(d,di,'gantt-name');
+    for(var day=1;day<=dim;day++){
+      var dt2=new Date(yr,mo,day), dow2=dt2.getDay();
+      var isTd2=dt2.toDateString()===today.toDateString(), isWk2=dow2===5||dow2===6;
+      var dk=yr+'-'+pad(mo+1)+'-'+pad(day);
+      html+='<div class="gantt-cell'+(isTd2?' g-today':isWk2?' g-wk':'')+'" onclick="ganttSlotClick('+d.id+',\''+dk+'\')">';
+      dTasks.forEach(function(t){
+        if(t.date!==dk) return;
+        var foot=t.tasktype==='foot';
+        var cls=foot?'gantt-block '+footColor(t):'gantt-block '+taskColor(t);
+        var icon=foot?'<i class="ti ti-walk" style="font-size:8px;flex-shrink:0"></i>':'';
+        html+='<div class="'+cls+'" style="left:2px;width:'+(DAY_W-5)+'px" onclick="openEditTask(event,'+t.id+')" title="'+t.desc+'">'+icon+'<span>'+t.desc+'</span></div>';
+      });
+      html+='</div>';
+    }
+    html+='</div>';
+  });
+  document.getElementById('gantt-grid').innerHTML=html;
+}
+
+var VSTATUS_LBL={active:'בנסיעה',available:'פנוי',garage:'מוסך',loan:'השאלה',reserved:'שמור'};
+function kmColor(km){var p=km/KM_MAX;return p>0.8?'#e24b4a':p>0.55?'#ef9f27':'#639922';}
+function setFleetFilter(f,el){
+  vehicleFilter=f;
+  document.querySelectorAll('.flt-btn').forEach(function(b){b.classList.remove('active');});
+  el.classList.add('active');
+  renderFleet();
+}
+function renderFleet(){
+  var list=vehicleFilter==='all'?vehicles:vehicles.filter(function(v){return v.status===vehicleFilter;});
+  var tbody=document.getElementById('fleet-body');
+  if(!list.length){tbody.innerHTML='<tr><td colspan="10" style="text-align:center;padding:24px;color:#aaa">אין כלי רכב</td></tr>';return;}
+  tbody.innerHTML=list.map(function(v){
+    var pct=Math.min(v.km/KM_MAX,1), kc=kmColor(v.km);
+    var aCell='—';
+    if(v.status==='active'&&v.assignee) aCell='<span style="font-weight:500">'+v.assignee+'</span>';
+    else if(v.status==='loan'&&v.extra) aCell='<span style="color:#534ab7;font-size:11px">'+v.extra+'</span>';
+    var xCell=v.status==='garage'&&v.extra?'<span style="font-size:11px;color:#666">'+v.extra+(v.notes?' · '+v.notes:'')+'</span>':
+              v.notes?'<span style="font-size:11px;color:#888">'+v.notes+'</span>':
+              v.extra?'<span style="font-size:11px;color:#888">'+v.extra+'</span>':'—';
+    var fmtDT=function(s){if(!s)return'';var d=new Date(s);return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');};
+    var dtCell=v.startDateTime||v.endDateTime
+      ?'<span style="font-size:11px;color:#854f0b;white-space:nowrap">'+(v.startDateTime?fmtDT(v.startDateTime):'?')+' — '+(v.endDateTime?fmtDT(v.endDateTime):'?')+'</span>'
+      :(v.returnDate?'<span style="font-size:11px;color:#854f0b">'+v.returnDate+'</span>':'—');
+    return '<tr>'+
+      '<td style="white-space:nowrap"><button class="vaction-btn" onclick="openVehicleModal('+v.id+')" title="ערוך" style="margin-left:4px"><i class="ti ti-edit"></i></button><span class="plate-badge">'+v.plate+'</span></td>'+
+      '<td>'+v.type+'</td>'+
+      '<td style="font-weight:500">'+v.make+' '+v.model+'</td>'+
+      '<td style="color:#888">'+v.year+'</td>'+
+      '<td><div class="km-bar-wrap"><span style="font-size:11px;min-width:52px">'+v.km.toLocaleString()+'</span>'+
+      '<div class="km-bar"><div class="km-fill" style="width:'+Math.round(pct*100)+'%;background:'+kc+'"></div></div></div></td>'+
+      '<td><span class="vstatus vstatus-'+v.status+'">'+(VSTATUS_LBL[v.status]||v.status)+'</span></td>'+
+      '<td>'+aCell+'</td>'+
+      '<td>'+dtCell+'</td>'+
+      '</tr>';
+  }).join('');
+}
+
+var editingDriverId=null;
+var driverFromTask=false;
+
+function openDriverModal(e,id,fromTask){
+  if(e) e.stopPropagation();
+  driverFromTask=!!fromTask;
+  editingDriverId=id||null;
+  var del=document.getElementById('btn-del-driver');
+  if(id){
+    var drv=null; drivers.forEach(function(d){if(d.id===id) drv=d;}); if(!drv) return;
+    document.getElementById('driver-modal-title').textContent='עריכת נהג';
+    del.style.display='inline-flex';
+    document.getElementById('df-name').value=drv.name;
+    document.getElementById('df-plate').value=drv.plate;
+    document.getElementById('df-phone').value=drv.phone||'';
+    document.getElementById('df-status').value=drv.status||'available';
+    document.getElementById('df-notes').value=drv.notes||'';
+  } else {
+    document.getElementById('driver-modal-title').textContent='נהג חדש';
+    del.style.display='none';
+    ['df-name','df-plate','df-phone','df-notes'].forEach(function(i){document.getElementById(i).value='';});
+    document.getElementById('df-status').value='available';
+  }
+  // hide task modal while driver modal is open (to avoid z-index overlap)
+  if(fromTask) document.getElementById('modal-task').classList.remove('open');
+  document.getElementById('modal-driver').classList.add('open');
+}
+
+function saveDriver(){
+  var name=document.getElementById('df-name').value.trim();
+  if(!name){alert('יש להזין שם');return;}
+  var obj={
+    name:name, plate:document.getElementById('df-plate').value.trim(),
+    phone:document.getElementById('df-phone').value.trim(),
+    status:document.getElementById('df-status').value,
+    notes:document.getElementById('df-notes').value.trim()
+  };
+  if(editingDriverId){
+    drivers.forEach(function(d){if(d.id===editingDriverId) Object.assign(d,obj);});
+  } else {
+    obj.id=Date.now(); drivers.push(obj);
+  }
+  closeDriverModal();
+  renderDispatch();
+  if(curView==='weekly') renderWeekly();
+  if(curView==='gantt') renderGantt();
+  // if opened from task modal — reopen it with updated driver list, select the new driver
+  if(driverFromTask){
+    var newId=editingDriverId||obj.id;
+    populateTaskSelects(newId);
+    document.getElementById('f-driver').value=newId;
+    document.getElementById('modal-task').classList.add('open');
+  }
+}
+
+function deleteDriver(){
+  if(!editingDriverId) return;
+  var hasTasks=tasks.some(function(t){return t.driverId===editingDriverId;});
+  if(hasTasks){if(!confirm('לנהג זה יש משימות רשומות. למחוק בכל זאת?')) return;}
+  else{if(!confirm('למחוק נהג זה?')) return;}
+  drivers=drivers.filter(function(d){return d.id!==editingDriverId;});
+  closeDriverModal();
+  renderDispatch();
+  if(curView==='weekly') renderWeekly();
+  if(curView==='gantt') renderGantt();
+}
+
+function closeDriverModal(){
+  document.getElementById('modal-driver').classList.remove('open');
+  if(driverFromTask){
+    driverFromTask=false;
+    document.getElementById('modal-task').classList.add('open');
+  }
+}
+document.getElementById('modal-driver').addEventListener('click',function(e){
+  if(!e.target.closest('.modal')) closeDriverModal();
+});
+
+function syncFleet(){
+  vehicles.forEach(function(v){
+    if(v.status==='garage'||v.status==='loan') return;
+    var active=tasks.filter(function(t){return t.vehicle===v.plate&&t.tasktype==='drive'&&(t.status==='active'||t.status==='pending');});
+    if(active.length>0){
+      var drv=null; drivers.forEach(function(d){if(d.id===active[0].driverId) drv=d;});
+      v.status='active'; v.assignee=drv?drv.name:'';
+    } else if(v.status==='active'){v.status='available';v.assignee='';}
+  });
+  drivers.forEach(function(d){
+    if(d.status==='off') return;
+    var busy=false; tasks.forEach(function(t){if(t.driverId===d.id&&(t.status==='active'||t.status==='pending')) busy=true;});
+    d.status=busy?'busy':'available';
+  });
+}
+
+function populateTaskSelects(selId){
+  document.getElementById('f-driver').innerHTML=drivers.map(function(d){return '<option value="'+d.id+'"'+(d.id===selId?' selected':'')+'>'+d.name+' — '+d.plate+'</option>';}).join('');
+  document.getElementById('f-vehicle').innerHTML='<option value="">— ללא רכב —</option>'+vehicles.map(function(v){return '<option value="'+v.plate+'">'+v.plate+' · '+v.make+' '+v.model+'</option>';}).join('');
+}
+
+function setTaskType(type,btn){
+  document.getElementById('f-tasktype').value=type;
+  document.querySelectorAll('.tt-btn').forEach(function(b){b.classList.remove('active');});
+  if(btn) btn.classList.add('active');
+  var foot=type==='foot';
+  document.getElementById('f-vehicle-wrap').style.display=foot?'none':'block';
+  document.getElementById('f-dest-lbl').textContent=foot?'מיקום / הערה':'יעד / מיקום';
+  document.getElementById('f-dest').placeholder=foot?'מגרש / מחסן...':'כתובת יעד...';
+}
+
+function taskSlotClick(driverId,hour){openTaskModal(null,driverId,(hour<10?'0':'')+hour+':00',(Math.min(hour+1,22)<10?'0':'')+Math.min(hour+1,22)+':00',dstr(curDate));}
+function ganttSlotClick(driverId,date){openTaskModal(null,driverId,'08:00','09:00',date);}
+function openEditTask(e,id){e.stopPropagation();openTaskModal(id);}
+function openNew(){openTaskModal(null,drivers[0].id,'08:00','09:00',dstr(curDate));}
+
+function openTaskModal(id,driverId,start,end,date){
+  editingTaskId=id||null;
+  var del=document.getElementById('btn-del-task');
+  if(id){
+    var t=null; tasks.forEach(function(x){if(x.id===id) t=x;}); if(!t) return;
+    document.getElementById('task-modal-title').textContent='עריכת משימה';
+    del.style.display='inline-flex';
+    document.getElementById('f-desc').value=t.desc;
+    document.getElementById('f-dest').value=t.dest;
+    document.getElementById('f-start').value=t.start;
+    document.getElementById('f-end').value=t.end;
+    document.getElementById('f-status').value=t.status;
+    document.getElementById('f-taskdate').value=t.date||dstr(curDate);
+    populateTaskSelects(t.driverId);
+    document.getElementById('f-driver').value=t.driverId;
+    document.getElementById('f-vehicle').value=t.vehicle||'';
+    setTaskType(t.tasktype||'drive',document.querySelector('.tt-btn[data-type="'+(t.tasktype||'drive')+'"]'));
+  } else {
+    document.getElementById('task-modal-title').textContent='משימה חדשה';
+    del.style.display='none';
+    document.getElementById('f-desc').value='';
+    document.getElementById('f-dest').value='';
+    document.getElementById('f-start').value=start||'08:00';
+    document.getElementById('f-end').value=end||'09:00';
+    document.getElementById('f-status').value='pending';
+    document.getElementById('f-taskdate').value=date||dstr(curDate);
+    populateTaskSelects(driverId||drivers[0].id);
+    setTaskType('drive',document.querySelector('.tt-btn[data-type="drive"]'));
+  }
+  document.getElementById('modal-task').classList.add('open');
+}
+
+function saveTask(){
+  var desc=document.getElementById('f-desc').value.trim();
+  if(!desc){alert('יש להזין תיאור');return;}
+  var tasktype=document.getElementById('f-tasktype').value||'drive';
+  var obj={
+    desc:desc,
+    driverId:parseInt(document.getElementById('f-driver').value),
+    tasktype:tasktype,
+    vehicle:tasktype==='foot'?'':document.getElementById('f-vehicle').value,
+    dest:document.getElementById('f-dest').value,
+    start:document.getElementById('f-start').value,
+    end:document.getElementById('f-end').value,
+    status:document.getElementById('f-status').value,
+    date:document.getElementById('f-taskdate').value||dstr(curDate)
+  };
+  if(editingTaskId){
+    tasks.forEach(function(t){if(t.id===editingTaskId) Object.assign(t,obj);});
+  } else {
+    obj.id=Date.now(); tasks.push(obj);
+  }
+  syncFleet(); closeTaskModal(); renderDispatch(); renderFleet();
+  if(curView==='gantt') renderGantt();
+  if(curView==='weekly') renderWeekly();
+}
+
+function deleteTask(){
+  if(!editingTaskId) return;
+  if(!confirm('למחוק משימה זו?')) return;
+  tasks=tasks.filter(function(t){return t.id!==editingTaskId;});
+  syncFleet(); closeTaskModal(); renderDispatch(); renderFleet();
+  if(curView==='gantt') renderGantt();
+  if(curView==='weekly') renderWeekly();
+}
+
+function closeTaskModal(){document.getElementById('modal-task').classList.remove('open');}
+document.getElementById('modal-task').addEventListener('click',function(e){
+  if(!e.target.closest('.modal')) closeTaskModal();
+});
+
+function toggleVehicleFields(){
+  var s=document.getElementById('vf-status').value;
+  document.getElementById('vf-driver-wrap').style.display=s==='active'?'block':'none';
+  document.getElementById('vf-garage-wrap').style.display=s==='garage'?'block':'none';
+  document.getElementById('vf-loan-wrap').style.display=s==='loan'?'block':'none';
+  document.getElementById('vf-return-wrap').style.display=(s==='garage'||s==='loan'||s==='reserved')?'block':'none';
+}
+
+function openVehicleModal(id){
+  editingVehicleId=id||null;
+  document.getElementById('vf-driver').innerHTML=drivers.map(function(d){return '<option value="'+d.name+'">'+d.name+'</option>';}).join('');
+  var del=document.getElementById('btn-del-vehicle');
+  if(id){
+    var v=null; vehicles.forEach(function(x){if(x.id===id) v=x;}); if(!v) return;
+    document.getElementById('vmodal-title').textContent='עריכת רכב';
+    del.style.display='inline-flex';
+    document.getElementById('vf-plate').value=v.plate;
+    document.getElementById('vf-year').value=v.year;
+    document.getElementById('vf-make').value=v.make;
+    document.getElementById('vf-model').value=v.model;
+    document.getElementById('vf-type').value=v.type;
+    document.getElementById('vf-km').value=v.km;
+    document.getElementById('vf-status').value=v.status;
+    document.getElementById('vf-driver').value=v.assignee||'';
+    document.getElementById('vf-garage').value=v.status==='garage'?v.extra:'';
+    document.getElementById('vf-garage-reason').value=v.status==='garage'?v.notes:'';
+    document.getElementById('vf-loanee').value=v.status==='loan'?v.extra:'';
+    document.getElementById('vf-unit').value='';
+    document.getElementById('vf-start-dt').value=v.startDateTime||'';
+    document.getElementById('vf-end-dt').value=v.endDateTime||'';
+    document.getElementById('vf-notes').value=v.notes||'';
+  } else {
+    document.getElementById('vmodal-title').textContent='רכב חדש';
+    del.style.display='none';
+    ['vf-plate','vf-make','vf-model','vf-garage','vf-garage-reason','vf-loanee','vf-unit','vf-start-dt','vf-end-dt','vf-notes'].forEach(function(i){document.getElementById(i).value='';});
+    document.getElementById('vf-year').value=new Date().getFullYear();
+    document.getElementById('vf-km').value='0';
+    document.getElementById('vf-status').value='available';
+  }
+  toggleVehicleFields();
+  document.getElementById('modal-vehicle').classList.add('open');
+}
+
+function saveVehicle(){
+  var plate=document.getElementById('vf-plate').value.trim();
+  if(!plate){alert('יש להזין לוחית');return;}
+  var s=document.getElementById('vf-status').value, extra='', notes='';
+  if(s==='garage'){extra=document.getElementById('vf-garage').value;notes=document.getElementById('vf-garage-reason').value;}
+  else if(s==='loan'){var ln=document.getElementById('vf-loanee').value,un=document.getElementById('vf-unit').value;extra=un?ln+' — '+un:ln;notes=document.getElementById('vf-notes').value;}
+  else notes=document.getElementById('vf-notes').value;
+  var obj={plate:plate,make:document.getElementById('vf-make').value,model:document.getElementById('vf-model').value,
+    type:document.getElementById('vf-type').value,year:parseInt(document.getElementById('vf-year').value)||new Date().getFullYear(),
+    km:parseInt(document.getElementById('vf-km').value)||0,status:s,
+    assignee:s==='active'?document.getElementById('vf-driver').value:'',
+    extra:extra,notes:notes,
+    startDateTime:document.getElementById('vf-start-dt').value,
+    endDateTime:document.getElementById('vf-end-dt').value,
+    returnDate:document.getElementById('vf-end-dt').value?document.getElementById('vf-end-dt').value.slice(0,10):''};
+  if(editingVehicleId){vehicles.forEach(function(v){if(v.id===editingVehicleId) Object.assign(v,obj);});}
+  else{obj.id=Date.now();vehicles.push(obj);}
+  closeVehicleModal(); renderFleet();
+  if(curView==='veh') renderVehTimeline();
+}
+
+function deleteVehicle(){
+  if(!editingVehicleId) return;
+  if(!confirm('למחוק רכב זה?')) return;
+  vehicles=vehicles.filter(function(v){return v.id!==editingVehicleId;});
+  closeVehicleModal(); renderFleet();
+}
+
+function closeVehicleModal(){document.getElementById('modal-vehicle').classList.remove('open');}
+document.getElementById('modal-vehicle').addEventListener('click',function(e){
+  if(!e.target.closest('.modal')) closeVehicleModal();
+});
+
+
+// ===============================================
+
+// ===  VEHICLE TIMELINE  ===
+var vehView='day';
+var vehDate=new Date();
+var vehWeekStart=(function(){var d=new Date();d.setDate(d.getDate()-d.getDay());d.setHours(0,0,0,0);return d;})();
+var vehMonth=new Date(new Date().getFullYear(),new Date().getMonth(),1);
+var VEH_AV=['av-blue','av-teal','av-purple','av-amber','av-coral','av-gray'];
+
+function vehicleNameCell(v,vi,cls){
+  var av=VEH_AV[vi%VEH_AV.length];
+  var dotCls=v.status==='available'?'sd-green':v.status==='active'?'sd-amber':'sd-gray';
+  return '<div class="'+cls+'">'+
+    '<div class="status-dot '+dotCls+'"></div>'+
+    '<div class="avatar '+av+'" style="font-size:9px;border-radius:5px">'+v.plate.slice(-3)+'</div>'+
+    '<div class="driver-info" style="flex:1;min-width:0"><div class="dnm">'+v.make+' '+v.model+'</div><div class="dpl">'+v.plate+'</div></div>'+
+    '<button class="driver-edit-btn" onclick="openVehicleModal('+v.id+')" title="עריכת רכב"><i class="ti ti-pencil"></i></button>'+
+  '</div>';
+}
+
+function switchVehView(v,btn){
+  vehView=v;
+  document.querySelectorAll('#veh-sub-tabs .flt-btn').forEach(function(b){b.classList.remove('active');});
+  if(btn) btn.classList.add('active');
+  renderVehTimeline();
+}
+function changeVehPeriod(n){
+  if(vehView==='day'){vehDate.setDate(vehDate.getDate()+n);}
+  else if(vehView==='week'){vehWeekStart=new Date(vehWeekStart);vehWeekStart.setDate(vehWeekStart.getDate()+n*7);}
+  else{vehMonth=new Date(vehMonth.getFullYear(),vehMonth.getMonth()+n,1);}
+  renderVehTimeline();
+}
+function renderVehTimeline(){
+  if(vehView==='day') renderVehDay();
+  else if(vehView==='week') renderVehWeek();
+  else renderVehMonth();
+}
+
+// slot clicks use vehicle INDEX to avoid quote nesting
+function vehDayClick(vi,h){
+  var v=vehicles[vi]; if(!v) return;
+  var drv=null; drivers.forEach(function(d){if(d.plate===v.plate) drv=d;});
+  openTaskModal(null, drv?drv.id:drivers[0].id, (h<10?'0':'')+h+':00', (Math.min(h+1,22)<10?'0':'')+Math.min(h+1,22)+':00', dstr(vehDate));
+  setTimeout(function(){var s=document.getElementById('f-vehicle');if(s) for(var i=0;i<s.options.length;i++) if(s.options[i].value===v.plate){s.selectedIndex=i;break;}},50);
+}
+function vehWeekClick(vi,dk){
+  var v=vehicles[vi]; if(!v) return;
+  var drv=null; drivers.forEach(function(d){if(d.plate===v.plate) drv=d;});
+  openTaskModal(null, drv?drv.id:drivers[0].id, '08:00','09:00', dk);
+  setTimeout(function(){var s=document.getElementById('f-vehicle');if(s) for(var i=0;i<s.options.length;i++) if(s.options[i].value===v.plate){s.selectedIndex=i;break;}},50);
+}
+
+
+function vehCellClick(el){
+  var vi=parseInt(el.getAttribute('data-vi'));
+  var dk=el.getAttribute('data-dk');
+  vehWeekClick(vi,dk);
+}
+
+// סטטוס רכב → צבע בלוק ותווית
+var VEH_BLOCK={
+  garage:  {cls:'tb-amber', label:'מוסך'},
+  loan:    {cls:'tb-blue',  label:'השאלה'},
+  reserved:{cls:'tb-amber', label:'שמור'},
+  active:  {cls:'tb-teal',  label:'בנסיעה'},
+  available:{cls:'tb-green',label:'פנוי'}
+};
+
+// האם תאריך dk (YYYY-MM-DD) נמצא בטווח startDateTime..endDateTime של רכב v?
+function vehStatusOnDay(v, dk){
+  if(v.status==='available') return null; // פנוי = לא מציגים בלוק
+  if(!v.startDateTime && !v.endDateTime){
+    // אין תאריך — הצג בלוק על היום הנוכחי בלבד אם הסטטוס רלוונטי
+    return v.status!=='available' ? (VEH_BLOCK[v.status]||null) : null;
+  }
+  var dayStart = new Date(dk+'T00:00:00');
+  var dayEnd   = new Date(dk+'T23:59:59');
+  var blockStart = v.startDateTime ? new Date(v.startDateTime) : null;
+  var blockEnd   = v.endDateTime   ? new Date(v.endDateTime)   : null;
+  // overlaps?
+  var starts = blockStart || dayStart;
+  var ends   = blockEnd   || dayEnd;
+  if(starts > dayEnd || ends < dayStart) return null;
+  return VEH_BLOCK[v.status] || null;
+}
+
+// האם שעה h ביום cd נמצאת בטווח?
+function vehStatusOnHour(v, cd, h){
+  if(v.status==='available') return null;
+  var hourStart = new Date(cd+'T'+(h<10?'0':'')+h+':00:00');
+  var hourEnd   = new Date(cd+'T'+(h<10?'0':'')+h+':59:59');
+  if(!v.startDateTime && !v.endDateTime){
+    // no dates set — show all day
+    var today = dstr(new Date());
+    return (cd===today && v.status!=='available') ? (VEH_BLOCK[v.status]||null) : null;
+  }
+  var blockStart = v.startDateTime ? new Date(v.startDateTime) : null;
+  var blockEnd   = v.endDateTime   ? new Date(v.endDateTime)   : null;
+  var starts = blockStart || hourStart;
+  var ends   = blockEnd   || hourEnd;
+  if(starts > hourEnd || ends < hourStart) return null;
+  return VEH_BLOCK[v.status] || null;
+}
+
+function renderVehDay(){
+  var cd=dstr(vehDate);
+  document.getElementById('veh-lbl').textContent=fmtDate(vehDate);
+  var nowH=new Date().getHours();
+  var html='<div class="col-header"><div class="corner"><i class="ti ti-car" style="margin-left:4px;font-size:13px"></i> רכב</div>';
+  HOURS.forEach(function(h){
+    html+='<div class="hour-hdr'+(h===nowH?' now-col':'')+'">'+(h<10?'0':'')+h+':00</div>';
+  });
+  html+='</div>';
+  vehicles.forEach(function(v,vi){
+    var vTasks=tasks.filter(function(t){return t.vehicle===v.plate&&t.date===cd;});
+    html+='<div class="driver-row">'+vehicleNameCell(v,vi,'name-cell');
+    HOURS.forEach(function(h){
+      html+='<div class="hour-slot'+(h===nowH?' now-col':'')+'" onclick="vehDayClick('+vi+','+h+')" style="position:relative">';
+      // סטטוס רכב (מוסך / השאלה / שמור)
+      var sb=vehStatusOnHour(v,cd,h);
+      if(sb && !vTasks.length){
+        html+='<div class="task-block '+sb.cls+'" style="left:1px;width:'+(CELL_W-4)+'px;opacity:.75" onclick="openVehicleModal('+v.id+')" title="'+sb.label+': '+v.extra+'"><span>'+sb.label+'</span></div>';
+      }
+      // משימות
+      vTasks.forEach(function(t){
+        var sf=timeToFrac(t.start),ef=timeToFrac(t.end);
+        if(sf>=h&&sf<h+1){
+          var w=Math.max((ef-sf)*CELL_W,16);
+          html+='<div class="task-block '+taskColor(t)+'" style="left:1px;width:'+w+'px" onclick="openEditTask(event,'+t.id+')" title="'+t.desc+'"><span>'+t.desc+'</span></div>';
+        }
+      });
+      html+='</div>';
+    });
+    html+='</div>';
+  });
+  document.getElementById('veh-grid').innerHTML=html;
+}
+
+function renderVehWeek(){
+  var days=[]; for(var i=0;i<7;i++){var d=new Date(vehWeekStart);d.setDate(d.getDate()+i);days.push(d);}
+  var f=function(d){return d.getDate()+'/'+(d.getMonth()+1);};
+  document.getElementById('veh-lbl').textContent='שבוע: '+f(days[0])+' - '+f(days[6])+', '+days[6].getFullYear();
+  var today=new Date();
+  var html='<div class="col-header" style="background:#f9f8f5"><div class="weekly-corner"><i class="ti ti-car" style="margin-left:4px;font-size:12px"></i> רכב</div>';
+  days.forEach(function(d){
+    var isTd=d.toDateString()===today.toDateString(), isWk=d.getDay()===5||d.getDay()===6;
+    html+='<div class="weekly-day-hdr'+(isTd?' w-today':isWk?' w-wk':'')+'"><span class="wdn">'+HE_DAYS[d.getDay()]+'</span><span class="wdd">'+d.getDate()+'/'+(d.getMonth()+1)+'</span></div>';
+  });
+  html+='</div>';
+  vehicles.forEach(function(v,vi){
+    html+='<div class="weekly-row">'+vehicleNameCell(v,vi,'weekly-name-col');
+    days.forEach(function(day){
+      var dk=dstr(day);
+      var isTd=day.toDateString()===today.toDateString(), isWk=day.getDay()===5||day.getDay()===6;
+      html+='<div class="weekly-day-cell'+(isTd?' w-today':isWk?' w-wk':'')+' " data-vi="'+vi+'" data-dk="'+dk+'" onclick="vehCellClick(this)">';
+      // סטטוס רכב
+      var sb=vehStatusOnDay(v,dk);
+      var dayTasks=tasks.filter(function(t){return t.vehicle===v.plate&&t.date===dk;});
+      if(sb && !dayTasks.length){
+        html+='<div class="weekly-pill '+sb.cls+'" style="opacity:.8" onclick="openVehicleModal('+v.id+')" title="'+sb.label+'"><span>'+sb.label+'</span></div>';
+        if(v.extra) html+='<div style="font-size:9px;color:#555;padding:0 4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+v.extra+'</div>';
+      }
+      // משימות
+      dayTasks.forEach(function(t){
+        html+='<div class="weekly-pill '+taskColor(t)+'" onclick="openEditTask(event,'+t.id+')" title="'+t.desc+'"><span>'+t.desc+'</span><span style="opacity:.7;font-size:9px;margin-right:2px">'+t.start+'</span></div>';
+      });
+      html+='</div>';
+    });
+    html+='</div>';
+  });
+  document.getElementById('veh-grid').innerHTML=html;
+}
+
+function renderVehMonth(){
+  var yr=vehMonth.getFullYear(), mo=vehMonth.getMonth();
+  var dim=new Date(yr,mo+1,0).getDate();
+  var today=new Date();
+  document.getElementById('veh-lbl').textContent=HE_MON[mo]+' '+yr;
+  var html='<div class="gantt-col-header"><div class="gantt-corner"><i class="ti ti-car" style="margin-left:4px;font-size:12px"></i> רכב</div>';
+  for(var d=1;d<=dim;d++){
+    var dt=new Date(yr,mo,d), dow=dt.getDay();
+    var isTd=dt.toDateString()===today.toDateString(), isWk=dow===5||dow===6;
+    html+='<div class="gantt-day-hdr'+(isTd?' g-today':isWk?' g-wk':'')+'"><span class="dn">'+d+'</span><span class="dw">'+HE_DAYSH[dow]+"'</span></div>";
+  }
+  html+='</div>';
+  vehicles.forEach(function(v,vi){
+    var vTasks=tasks.filter(function(t){
+      if(!t.vehicle||t.vehicle!==v.plate||!t.date) return false;
+      var td=new Date(t.date);
+      return td.getFullYear()===yr&&td.getMonth()===mo;
+    });
+    html+='<div class="gantt-row">'+vehicleNameCell(v,vi,'gantt-name');
+    for(var day=1;day<=dim;day++){
+      var dt2=new Date(yr,mo,day), dow2=dt2.getDay();
+      var isTd2=dt2.toDateString()===today.toDateString(), isWk2=dow2===5||dow2===6;
+      var dk=yr+'-'+pad(mo+1)+'-'+pad(day);
+      html+='<div class="gantt-cell'+(isTd2?' g-today':isWk2?' g-wk':'')+' " data-vi="'+vi+'" data-dk="'+dk+'" onclick="vehCellClick(this)">';
+      // סטטוס רכב
+      var sb=vehStatusOnDay(v,dk);
+      var dayTasks=vTasks.filter(function(t){return t.date===dk;});
+      if(sb && !dayTasks.length){
+        var tooltip=sb.label+(v.extra?' — '+v.extra:'');
+        html+='<div class="gantt-block '+sb.cls+'" style="left:2px;width:'+(DAY_W-5)+'px;opacity:.8" onclick="openVehicleModal('+v.id+')" title="'+tooltip+'"><span>'+sb.label+'</span></div>';
+      }
+      dayTasks.forEach(function(t){
+        html+='<div class="gantt-block '+taskColor(t)+'" style="left:2px;width:'+(DAY_W-5)+'px" onclick="openEditTask(event,'+t.id+')" title="'+t.desc+'"><span>'+t.desc+'</span></div>';
+      });
+      html+='</div>';
+    }
+    html+='</div>';
+  });
+  document.getElementById('veh-grid').innerHTML=html;
+}
+
+
+
+var LS_KEY='fleet_dispatch_v1';
+var API_KEY='fleet_api_url';
+
+function saveLocal(){
+  try{localStorage.setItem(LS_KEY,JSON.stringify({drivers:drivers,vehicles:vehicles,tasks:tasks}));}catch(e){}
+}
+function loadLocal(){
+  try{
+    var d=JSON.parse(localStorage.getItem(LS_KEY)||'null');
+    if(!d) return false;
+    if(d.drivers&&d.drivers.length)  drivers=d.drivers;
+    if(d.vehicles&&d.vehicles.length) vehicles=d.vehicles;
+    if(d.tasks&&d.tasks.length)      tasks=d.tasks;
+    return true;
+  }catch(e){return false;}
+}
+function getApiUrl(){return localStorage.getItem(API_KEY)||'';}
+function saveApiUrl(){
+  var u=document.getElementById('api-url-input').value.trim();
+  if(!u){showToast('יש להזין כתובת',false);return;}
+  localStorage.setItem(API_KEY,u);
+  document.getElementById('config-bar').style.display='none';
+  syncSheets();
+}
+function showLoader(m){document.getElementById('loader-msg').textContent=m||'טוען...';document.getElementById('loader').style.display='flex';}
+function hideLoader(){document.getElementById('loader').style.display='none';}
+function showToast(m,ok){
+  var t=document.getElementById('toast');
+  t.textContent=m;
+  t.style.background=ok===false?'#c0392b':ok===null?'#555':'#27ae60';
+  t.style.display='block';
+  setTimeout(function(){t.style.display='none';},2800);
+}
+
+// =============== SHEETS SYNC ===============
+function pushOne(action,payload,label){
+  saveLocal();
+  var url=getApiUrl(); if(!url) return;
+  var btn=document.getElementById('sync-btn');
+  if(btn) btn.classList.add('syncing');
+  fetch(url+'?action='+encodeURIComponent(action)+'&payload='+encodeURIComponent(JSON.stringify(payload)))
+    .then(function(r){return r.json();})
+    .then(function(data){
+      if(btn) btn.classList.remove('syncing');
+      showToast(data&&data.ok===false?'שגיאה: '+data.error:(label||'נשמר')+' v', data&&data.ok===false?false:true);
+    })
+    .catch(function(){if(btn) btn.classList.remove('syncing'); showToast('נשמר מקומית',null);});
+}
+function syncSheets(){
+  var url=getApiUrl();
+  if(!url){showToast('לא הוגדרה כתובת API',false);document.getElementById('config-bar').style.display='flex';return;}
+  var btn=document.getElementById('sync-btn');
+  if(btn) btn.classList.add('syncing');
+  showLoader('מסנכרן...');
+  var rows=[];
+  drivers.forEach(function(d){rows.push({a:'saveDriver',p:d});});
+  vehicles.forEach(function(v){rows.push({a:'saveVehicle',p:v});});
+  tasks.forEach(function(t){rows.push({a:'saveTask',p:t});});
+  var i=0;
+  function next(){
+    if(i>=rows.length){hideLoader();if(btn)btn.classList.remove('syncing');showToast('סונכרן v',true);return;}
+    var r=rows[i++];
+    fetch(url+'?action='+encodeURIComponent(r.a)+'&payload='+encodeURIComponent(JSON.stringify(r.p)))
+      .then(function(res){return res.json();}).then(next)
+      .catch(function(){hideLoader();if(btn)btn.classList.remove('syncing');showToast('שגיאת תקשורת',false);});
+  }
+  next();
+}
+
+// =============== WRAP SAVES ===============
+(function(){
+  var _sT=saveTask, _dT=deleteTask, _sD=saveDriver, _dD=deleteDriver, _sV=saveVehicle, _dV=deleteVehicle;
+
+  window.saveTask=function(){
+    var id=editingTaskId;
+    _sT.apply(this,arguments);
+    var t=id?tasks.filter(function(x){return x.id===id;})[0]:tasks[tasks.length-1];
+    if(t) pushOne('saveTask',t,'משימה נשמרה');
+  };
+  window.deleteTask=function(){
+    var id=editingTaskId; _dT.apply(this,arguments);
+    if(id) pushOne('deleteTask',id,'משימה נמחקה');
+  };
+  window.saveDriver=function(){
+    var id=editingDriverId;
+    _sD.apply(this,arguments);
+    var d=id?drivers.filter(function(x){return x.id===id;})[0]:drivers[drivers.length-1];
+    if(d) pushOne('saveDriver',d,'נהג נשמר');
+  };
+  window.deleteDriver=function(){
+    var id=editingDriverId; _dD.apply(this,arguments);
+    if(id) pushOne('deleteDriver',id,'נהג נמחק');
+  };
+  window.saveVehicle=function(){
+    var id=editingVehicleId;
+    _sV.apply(this,arguments);
+    var v=id?vehicles.filter(function(x){return x.id===id;})[0]:vehicles[vehicles.length-1];
+    if(v) pushOne('saveVehicle',v,'רכב נשמר');
+  };
+  window.deleteVehicle=function(){
+    var id=editingVehicleId; _dV.apply(this,arguments);
+    if(id) pushOne('deleteVehicle',id,'רכב נמחק');
+  };
+})();
+
+// =============== INIT ===============
+(function(){
+  var savedUrl=localStorage.getItem(API_KEY);
+  if(savedUrl){
+    document.getElementById('api-url-input').value=savedUrl;
+    document.getElementById('config-bar').style.display='none';
+  }
+})();
+
+var hasLocal=loadLocal();
+if(!hasLocal||!drivers.length){
+  drivers=[
+    {id:1,name:'דוד לוי',plate:'234-56-789',status:'available',phone:'',notes:''},
+    {id:2,name:'יוסי כהן',plate:'567-89-012',status:'available',phone:'',notes:''},
+    {id:3,name:'רחל מזרחי',plate:'123-45-678',status:'available',phone:'',notes:''},
+    {id:4,name:'אמיר גרין',plate:'890-12-345',status:'available',phone:'',notes:''}
+  ];
+}
+if(!hasLocal||!vehicles.length){
+  vehicles=[
+    {id:1,plate:'234-56-789',make:'טויוטה',model:'קאמרי',type:'סדאן',year:2021,km:51300,status:'available',assignee:'',extra:'',returnDate:'',startDateTime:'',endDateTime:'',notes:''},
+    {id:2,plate:'567-89-012',make:'מיצובישי',model:"פאג'רו",type:"ג'יפ",year:2020,km:102500,status:'available',assignee:'',extra:'',returnDate:'',startDateTime:'',endDateTime:'',notes:''},
+    {id:3,plate:'123-45-678',make:'פורד',model:'טרנזיט',type:'מסחרית',year:2019,km:84200,status:'available',assignee:'',extra:'',returnDate:'',startDateTime:'',endDateTime:'',notes:''}
+  ];
+}
+if(!hasLocal||!tasks.length){ tasks=[]; }
+
+syncFleet();
+renderDispatch();
+renderFleet();
+</script>
+</body>
+</html>
